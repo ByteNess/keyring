@@ -62,7 +62,7 @@ func gvOffsetSize(size int) int {
 		return 1
 	case size <= 0xffff:
 		return 2
-	case size <= 0xffffffff:
+	case int64(size) <= 0xffffffff:
 		return 4
 	default:
 		return 8
