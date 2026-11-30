@@ -2,6 +2,7 @@ package keyring
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -236,5 +237,14 @@ func assertOO7ItemEqual(t *testing.T, got, want *oo7Item) {
 		if got.attributes[k] != v {
 			t.Fatalf("attribute %q: got %q want %q", k, got.attributes[k], v)
 		}
+	}
+}
+
+func TestOO7GVariantRejectsOffsetAboveMaxInt32(t *testing.T) {
+	// Past 64 KiB the framing offsets are 4 bytes wide.
+	data := make([]byte, 0x10000+4)
+	binary.LittleEndian.PutUint32(data[len(data)-4:], 0xfffffffc)
+	if _, err := gvDecodeArray(data, 1); err == nil {
+		t.Fatal("expected an error for an offset past the end of the array")
 	}
 }
