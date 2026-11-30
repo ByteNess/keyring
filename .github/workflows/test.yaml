@@ -83,3 +83,20 @@ jobs:
             go vet -all -tags "$t" ./...
             go test -run '^$' -tags "$t" ./...
           done
+
+  # int is 32 bits on these targets, which no runner above covers.
+  linux-32bit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+          check-latest: true
+      - name: compile checks
+        run: |
+          for arch in 386 arm; do
+            GOARCH="$arch" go build ./...
+            GOARCH="$arch" go vet ./...
+          done
+      - run: GOARCH=386 go test -run 'TestOO7GVariant|TestOO7ParseFile' ./...
