@@ -242,7 +242,8 @@ func gvDecodeArray(data []byte, align int) ([][]byte, error) {
 		return nil, errOO7GVariant
 	}
 	lastEnd := gvReadOffset(data, len(data)-offsetSize, offsetSize)
-	if lastEnd > len(data)-offsetSize || (len(data)-lastEnd)%offsetSize != 0 {
+	// A 4-byte offset of 0x80000000 or more is negative where int is 32 bits.
+	if lastEnd < 0 || lastEnd > len(data)-offsetSize || (len(data)-lastEnd)%offsetSize != 0 {
 		return nil, errOO7GVariant
 	}
 	n := (len(data) - lastEnd) / offsetSize
