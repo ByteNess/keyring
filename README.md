@@ -56,6 +56,10 @@ keyring.Config.TouchIDService = "aws-vault"
 the default login keychain. Touch ID is requested only when the OS reports that
 keychain as locked; an already-unlocked keychain is not re-prompted.
 
+The passphrase of each custom keychain is stored in the login keychain under
+`TouchIDService` and the account `<TouchIDAccount>:<KeychainName>.keychain`, so
+several keychains can share one `TouchIDService` and `TouchIDAccount`.
+
 ### Passage backend
 
 The Passage backend can select an identities file per keyring instance. If

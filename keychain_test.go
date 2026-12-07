@@ -424,6 +424,101 @@ func TestEnsureUnlockedPromptsWhenLocked(t *testing.T) {
 	}
 }
 
+func touchIDKeychain(t *testing.T, touchIDService, touchIDAccount, passphrase string) *keychain {
+	t.Helper()
+
+	path := tempPath()
+	t.Cleanup(func() { deleteKeychain(t, path) })
+
+	k := &keychain{
+		path:           path,
+		useTouchID:     true,
+		passwordFunc:   FixedStringPrompt(passphrase),
+		service:        "test",
+		isTrusted:      true,
+		touchIDAccount: touchIDAccount,
+		touchIDService: touchIDService,
+		authenticateFn: func(context.Context, touchid.Policy, string) error {
+			return nil
+		},
+	}
+	if _, err := k.createOrOpen(); err != nil {
+		t.Fatalf("createOrOpen failed: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = gokeychain.DeleteGenericPasswordItem(touchIDService, k.touchIDItemAccount())
+	})
+	if err := gokeychain.LockAtPath(path); err != nil {
+		t.Fatalf("failed to lock keychain: %v", err)
+	}
+	return k
+}
+
+func assertUnlocksWithTouchID(t *testing.T, k *keychain) {
+	t.Helper()
+
+	if err := k.ensureUnlocked(); err != nil {
+		t.Fatalf("ensureUnlocked failed for %s: %v", k.path, err)
+	}
+	locked, err := gokeychain.NewWithPath(k.path).IsLocked()
+	if err != nil {
+		t.Fatalf("IsLocked failed for %s: %v", k.path, err)
+	}
+	if locked {
+		t.Fatalf("expected %s to be unlocked", k.path)
+	}
+}
+
+func TestTouchIDKeychainsShareServiceAndAccount(t *testing.T) {
+	touchIDAccount := fmt.Sprintf("test-account-%d", time.Now().UnixNano())
+	touchIDService := fmt.Sprintf("test-service-%d", time.Now().UnixNano())
+
+	first := touchIDKeychain(t, touchIDService, touchIDAccount, "first password")
+	second := touchIDKeychain(t, touchIDService, touchIDAccount, "second password")
+
+	for _, k := range []*keychain{first, second} {
+		assertUnlocksWithTouchID(t, k)
+	}
+
+	for _, k := range []*keychain{first, second} {
+		k.passwordFunc = func(string) (string, error) {
+			return "", fmt.Errorf("unexpected passphrase prompt for %s", k.path)
+		}
+		if err := gokeychain.LockAtPath(k.path); err != nil {
+			t.Fatalf("failed to lock keychain: %v", err)
+		}
+		assertUnlocksWithTouchID(t, k)
+	}
+}
+
+// A legacy item is stored under the bare TouchIDAccount.
+func TestTouchIDEnrolsBesideLegacyItem(t *testing.T) {
+	touchIDAccount := fmt.Sprintf("test-account-%d", time.Now().UnixNano())
+	touchIDService := fmt.Sprintf("test-service-%d", time.Now().UnixNano())
+
+	const legacyPassphrase = "legacy password"
+	legacy := touchIDKeychain(t, touchIDService, touchIDAccount, legacyPassphrase)
+	legacy.passwordFunc = func(string) (string, error) {
+		return "", fmt.Errorf("unexpected passphrase prompt for %s", legacy.path)
+	}
+
+	seed := gokeychain.NewItem()
+	seed.SetSecClass(gokeychain.SecClassGenericPassword)
+	seed.SetService(touchIDService)
+	seed.SetAccount(touchIDAccount)
+	seed.SetLabel(fmt.Sprintf(touchIDLabel, legacy.path))
+	seed.SetData([]byte(legacyPassphrase))
+	if err := gokeychain.AddItem(seed); err != nil {
+		t.Fatalf("failed to seed login-keychain item: %v", err)
+	}
+	defer gokeychain.DeleteGenericPasswordItem(touchIDService, touchIDAccount)
+
+	added := touchIDKeychain(t, touchIDService, touchIDAccount, "added password")
+
+	assertUnlocksWithTouchID(t, added)
+	assertUnlocksWithTouchID(t, legacy)
+}
+
 // TestReadMethodsCallEnsureUnlocked verifies that Get, GetMetadata, Keys,
 // and Remove work correctly on a keychain that has no biometrics enabled
 // (i.e. ensureUnlocked is a no-op and doesn't break existing behavior).

@@ -373,6 +373,23 @@ func (k *keychain) createOrOpen() (gokeychain.Keychain, error) {
 	return gokeychain.NewKeychain(k.path, passphrase)
 }
 
+// macOS keys a generic password on service and account only, not the label.
+func (k *keychain) touchIDItemAccount() string {
+	return k.touchIDAccount + ":" + k.path
+}
+
+func (k *keychain) queryTouchIDItem(account string) ([]gokeychain.QueryResult, error) {
+	query := gokeychain.NewItem()
+	query.SetSecClass(gokeychain.SecClassGenericPassword)
+	query.SetService(k.touchIDService)
+	query.SetAccount(account)
+	query.SetLabel(fmt.Sprintf(touchIDLabel, k.path))
+	query.SetMatchLimit(gokeychain.MatchLimitOne)
+	query.SetReturnData(true)
+
+	return gokeychain.QueryItem(query)
+}
+
 func (k *keychain) openWithTouchID() (gokeychain.Keychain, error) {
 	debugf("checking with touchid")
 	if err := k.authenticate(context.Background(), touchid.PolicyDeviceOwnerAuthentication, "unlock "+k.path); err != nil {
@@ -380,15 +397,11 @@ func (k *keychain) openWithTouchID() (gokeychain.Keychain, error) {
 	}
 
 	debugf("looking up %s password in login.keychain", k.path)
-	query := gokeychain.NewItem()
-	query.SetSecClass(gokeychain.SecClassGenericPassword)
-	query.SetService(k.touchIDService)
-	query.SetAccount(k.touchIDAccount)
-	query.SetLabel(fmt.Sprintf(touchIDLabel, k.path))
-	query.SetMatchLimit(gokeychain.MatchLimitOne)
-	query.SetReturnData(true)
-
-	results, err := gokeychain.QueryItem(query)
+	results, err := k.queryTouchIDItem(k.touchIDItemAccount())
+	if err == nil && len(results) != 1 {
+		// Releases up to v1.16.3 stored the passphrase under the bare TouchIDAccount.
+		results, err = k.queryTouchIDItem(k.touchIDAccount)
+	}
 	if err != nil {
 		return gokeychain.Keychain{}, fmt.Errorf("failed to query keychain: %v", err)
 	}
@@ -449,13 +462,13 @@ func (k *keychain) setupTouchID() (string, error) {
 	item := gokeychain.NewItem()
 	item.SetSecClass(gokeychain.SecClassGenericPassword)
 	item.SetService(k.touchIDService)
-	item.SetAccount(k.touchIDAccount)
+	item.SetAccount(k.touchIDItemAccount())
 	item.SetLabel(fmt.Sprintf(touchIDLabel, k.path))
 	item.SetData([]byte(passphrase))
 	item.SetSynchronizable(gokeychain.SynchronizableNo)
 	item.SetAccessible(gokeychain.AccessibleWhenUnlocked)
 
-	debugf("Adding service=%q, account=%q to osx keychain %s", k.touchIDService, k.touchIDAccount, k.path)
+	debugf("Adding service=%q, account=%q to login.keychain for %s", k.touchIDService, k.touchIDItemAccount(), k.path)
 	if err := gokeychain.AddItem(item); err != nil {
 		return "", fmt.Errorf("failed to add item to keychain: %v", err)
 	}
