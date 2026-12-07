@@ -373,8 +373,9 @@ func (k *keychain) createOrOpen() (gokeychain.Keychain, error) {
 	return gokeychain.NewKeychain(k.path, passphrase)
 }
 
+// macOS keys a generic password on service and account only, not the label.
 func (k *keychain) touchIDItemAccount() string {
-	return k.touchIDAccount
+	return k.touchIDAccount + ":" + k.path
 }
 
 func (k *keychain) queryTouchIDItem(account string) ([]gokeychain.QueryResult, error) {
@@ -397,6 +398,10 @@ func (k *keychain) openWithTouchID() (gokeychain.Keychain, error) {
 
 	debugf("looking up %s password in login.keychain", k.path)
 	results, err := k.queryTouchIDItem(k.touchIDItemAccount())
+	if err == nil && len(results) != 1 {
+		// Releases up to v1.16.3 stored the passphrase under the bare TouchIDAccount.
+		results, err = k.queryTouchIDItem(k.touchIDAccount)
+	}
 	if err != nil {
 		return gokeychain.Keychain{}, fmt.Errorf("failed to query keychain: %v", err)
 	}
