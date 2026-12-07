@@ -7,12 +7,12 @@ retract v1.6.0
 
 require (
 	github.com/1Password/connect-sdk-go v1.5.4-0.20250417152128-c154b387248b
-	github.com/1password/onepassword-sdk-go v0.4.1
+	github.com/1password/onepassword-sdk-go v0.5.0
 	github.com/byteness/go-keychain v0.2.0
 	github.com/byteness/go-libsecret v0.0.0-20261025202909-3bd6b3d4cee4
 	github.com/byteness/percent v0.2.2
 	github.com/danieljoos/wincred v1.2.3
-	github.com/dvsekhvalnov/jose2go v1.11.0
+	github.com/dvsekhvalnov/jose2go v1.13.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/noamcohen97/touchid-go v0.3.0
 	github.com/stretchr/testify v1.12.1
