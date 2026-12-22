@@ -12,7 +12,7 @@ require (
 	github.com/byteness/go-libsecret v0.0.0-20261025202909-3bd6b3d4cee4
 	github.com/byteness/percent v0.2.2
 	github.com/danieljoos/wincred v1.2.3
-	github.com/dvsekhvalnov/jose2go v1.15.0
+	github.com/dvsekhvalnov/jose2go v1.16.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/noamcohen97/touchid-go v0.3.0
 	github.com/stretchr/testify v1.12.1
